@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Fixed CSS wait_for_cluster function.
+    Wait up to 10 seconds for asynchronous actions to register.

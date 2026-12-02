@@ -515,35 +515,55 @@ class Proxy(proxy.Proxy):
                     f.write(chunk)
 
     def wait_for_cluster(self, cluster, timeout=1200, wait=5, print_status=False):
+
+        # Wait up to 10 seconds for asynchronous actions to register.
+        for _ in range(5):
+            obj = self.get_cluster(cluster)
+
+            if obj.actions or obj.action_progress:
+                break
+
+            time.sleep(2)
+
         org_timeout = timeout
+
         while timeout > 0:
             obj = self.get_cluster(cluster)
-            if getattr(obj, "error"):
+
+            if getattr(obj, "error", None):
                 raise exceptions.SDKException(obj.error)
+
             if obj.status_code == 100:
                 pass
-            elif obj.actions == [] and obj.action_progress == {}:
+            elif not obj.actions and not obj.action_progress:
                 return True
+
             self.log.debug(
-                "Still waiting for resource %s to reach state %s, "
-                "current state is %s"
-                "\nWait Time Out remaining: %s seconds.",
+                "Waiting for cluster %s. "
+                "Cluster status: %s, "
+                "Action progress: %s, "
+                "Active actions: %s. "
+                "Timeout remaining: %s seconds.",
                 obj.name,
-                "AVAILABLE",
-                str(obj.action_progress or obj.status),
+                str(obj.status),
+                str(obj.action_progress),
+                str(obj.actions),
                 str(timeout),
             )
+
             if print_status:
                 dots = "." * round(100 - ((timeout / org_timeout) * 100))
                 print(
                     "CSS Cluster progress: "
-                    + str(obj.action_progress or obj.status)
+                    + str(obj.action_progress or obj.actions or obj.status)
                     + " "
                     + dots,
                     end="\r",
                 )
+
             time.sleep(wait)
-            timeout = timeout - wait
+            timeout -= wait
+
         raise exceptions.SDKException(
             "Wait Timed Out. Cluster action still in progress."
         )
